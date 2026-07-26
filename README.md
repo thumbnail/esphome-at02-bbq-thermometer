@@ -1,3 +1,11 @@
+> [!IMPORTANT]
+> **This repo is largely superseded.** For most people the better path is the
+> official [**ToGrill** Home Assistant integration](https://www.home-assistant.io/integrations/togrill),
+> which supports these thermometers directly. Head there instead.
+>
+> Some of the extra commands worked out here (silencing the alarm, etc.) are
+> being upstreamed into that integration.
+
 # ESPHome ↔ AT02 BBQ thermometer
 
 Bring a cheap generic **AT02** Bluetooth BBQ thermometer (4 meat probes + a dome/ambient

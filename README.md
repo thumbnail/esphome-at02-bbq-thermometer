@@ -50,7 +50,6 @@ secrets.yaml.example  template for your secrets.yaml
 AT02_protocol.md      the reverse-engineered protocol spec
 tools/
   decode_btsnoop.py   turn a raw btsnoop capture into a filtered, decoded, shareable dump
-  at02_bruteforce.py  a bleak-based BLE explorer for poking the dongle directly
 captures/             filtered decodes of the app<->dongle traffic used to decode the protocol
 ```
 

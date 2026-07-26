@@ -4,6 +4,9 @@ Decoded from live iOS PacketLogger captures of the vendor app talking to the don
 decodes are under [`captures/`](captures/). Ground-truth actions in the first capture: veal→300 °C on
 probe 4, then beef on probe 4, then lamb→54 °C on probe 1.
 
+Builds on the initial discovery/validation of the hex frames in the Home Assistant community thread
+[BBQ grill thermometer AT-02](https://community.home-assistant.io/t/bbq-grill-thermometer-at-02/584078).
+
 ## BLE layout
 - Service: `0000cee0-0000-1000-8000-00805f9b34fb`
 - `cee1` (value handle `0x000C`): **write** — the app sends **all** commands here (A3/A5/A6/A7)
@@ -80,10 +83,10 @@ comparing temp to target (the config's local `target reached` binary_sensor).
 Note: `55 AA 00 02 A3 01 <ck>` is byte-identical to the device's *ack* to an A3 command, so a repeating
 `A3 01` in a raw log is acks, not an alarm frame.
 
-**Dismiss/silence:** the app silences the dome, and the only command it sent right after the alarm
-started was a single `55 AA 00 02 A5 05 5D`. So `A5 05` (normally a status poll) is the best
-hypothesis for alarm-acknowledge. The Clear button now sends it (after the sub-02 target clears).
-**Unverified** — needs a capture with the alarm ringing 10 s+ and the dismiss clearly in the middle.
+**Dismiss/silence: `55 AA 00 02 A5 05 5D` (CONFIRMED).** It's the only command the app sends when the
+buzzer stops, and it was verified to silence **both** a temperature alarm and a timer alarm. The
+per-device "Reset alarm" button sends it (then clears that probe's target). Non-destructive — it mutes
+the buzzer without touching targets, meat, or timers.
 
 ## Timer — DECODED (from AT02.4.log)
 Per-probe device-side countdown: `A7 <probe> <on> <seconds_be16>`.

@@ -68,14 +68,21 @@ in the `A0` handshake reply. Full details and confidence levels in
 - Temperatures, targets (peak + range), meat presets, timers, battery, per-device reset:
   working and verified against captures.
 - Meat/preset codes `1`–`8` (through Fish) are verified; `9`–`15` follow the vendor app's list order.
-- `A5 05` is the best-guess **alarm acknowledge/silence** frame (the only command the app
-  sent when the buzzer stopped). Confirmed to silence on your unit? PRs welcome.
+- `A5 05` is the **alarm acknowledge/silence** frame — verified to silence both temperature and
+  timer alarms.
 
 ## Contributing
 
 Different AT02 firmware/rebrands may vary. If yours behaves differently, capture the app
 traffic (iOS: PacketLogger; Android: HCI snoop log), run it through
 `tools/decode_btsnoop.py`, and open an issue/PR with the dump.
+
+## Credits
+
+Initial protocol discovery and validation of the hex frames built on the Home Assistant
+community thread [**BBQ grill thermometer AT-02**](https://community.home-assistant.io/t/bbq-grill-thermometer-at-02/584078)
+— thanks to everyone there. This repo extends that work with the full command set
+(targets, ranges, meat presets, timers, battery, alarm handling) and iOS-capture decodes.
 
 ## License
 

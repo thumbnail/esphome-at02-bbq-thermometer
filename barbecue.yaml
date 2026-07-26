@@ -705,8 +705,8 @@ number:
 select:
   # Meat type / preset. Selecting one pushes an A3 meta frame so the phone app
   # shows the same label. The option INDEX is the device code, so keep this exact
-  # order (None=0, Beef=1 ... Mark C=15). Codes 1-3 are confirmed from the capture;
-  # 4-15 follow the app's list order.
+  # order (None=0, Beef=1 ... Mark C=15). Codes 1-8 (through Fish) are verified;
+  # 9-15 follow the app's list order.
   #   55 AA 00 07 A3 <probe> 03 00 <meat> 00 <doneness> CK   (doneness left 0)
   - platform: template
     name: "Meat type"

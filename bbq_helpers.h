@@ -76,8 +76,8 @@ inline bool alarm_reached(float high_c, float min_c, float c) {
 // META (sub 0x03): meat type + doneness. Cosmetic — makes the phone app show
 // the same meat/doneness. meat codes = the select's option index:
 //   0 none · 1 beef · 2 veal · 3 lamb · 4 pork · 5 turkey · 6 chicken · 7 sausage
-//   8 fish · 9-11 bbq/cold/hot smoker · 12-14 marker A/B/C
-// (1-3 confirmed; 4-14 inferred from the app's list order — the capture's max was 14.)
+//   8 fish · 9 hamburger · 10-12 bbq/cold/hot smoker · 13-15 mark A/B/C
+// (1-8 verified through fish; 9-15 inferred from the app's list order.)
 //   e.g. build_a3_meta(4, 2, 4) -> 55 AA 00 07 A3 04 03 00 02 00 04 5A
 inline std::vector<uint8_t> build_a3_meta(uint8_t probe, uint8_t meat, uint8_t doneness) {
   return _at02_finish({0x55, 0xAA, 0x00, 0x07, 0xA3, probe, 0x03,

@@ -67,7 +67,7 @@ in the `A0` handshake reply. Full details and confidence levels in
 
 - Temperatures, targets (peak + range), meat presets, timers, battery, per-device reset:
   working and verified against captures.
-- Meat/preset codes `1`–`3` are confirmed; `4`–`15` follow the vendor app's list order.
+- Meat/preset codes `1`–`8` (through Fish) are verified; `9`–`15` follow the vendor app's list order.
 - `A5 05` is the best-guess **alarm acknowledge/silence** frame (the only command the app
   sent when the buzzer stopped). Confirmed to silence on your unit? PRs welcome.
 

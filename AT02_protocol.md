@@ -46,8 +46,9 @@ Sub-command is the byte after the probe index:
 Setting a target in the app sends **two** writes: the target (sub 00/01) **and** the meta (sub 03).
 The target alone is enough to arm the device alarm; meta is just what the app displays.
 
-Meat codes (confirmed beef/veal/lamb = 1/2/3; rest by the app's list order):
-`0 none · 1 beef · 2 veal · 3 lamb · 4 pork · 5 turkey · 6 chicken · 7 sausage · 8 fish`.
+Meat codes (1-8 through fish are verified; 9-15 follow the app's list order):
+`0 none · 1 beef · 2 veal · 3 lamb · 4 pork · 5 turkey · 6 chicken · 7 sausage · 8 fish ·
+9 hamburger · 10 bbq smoker · 11 cold smoker · 12 hot smoker · 13 mark A · 14 mark B · 15 mark C`.
 Doneness byte (rare / medium-rare / medium / well…) seen 0-6; exact map not pinned down (not needed).
 
 ### Other commands (seen once each at connect; not needed for our use)

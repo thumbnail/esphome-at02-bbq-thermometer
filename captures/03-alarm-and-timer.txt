@@ -1,0 +1,24 @@
+# AT02 traffic from at02.3.log  (28 frames)  RX=dongle->phone  TX=phone->dongle
+[    0.00s] RX  55 AA 00 0F A1 01 0D FF FF FF FF FF FF FF FF FF FF FF FF 5D  temps[dome? p1..p6]= 26.9 -- -- -- -- -- --
+[    1.07s] RX  55 AA 00 03 A5 01 05 5D                               A5 status/poll
+[    2.00s] RX  55 AA 00 0F A1 01 27 FF FF FF FF FF FF FF FF FF FF FF FF 77  temps[dome? p1..p6]= 29.5 -- -- -- -- -- --
+            ... (temperature frame repeated x1)
+[    4.00s] RX  55 AA 00 0F A1 01 29 FF FF FF FF FF FF FF FF FF FF FF FF 79  temps[dome? p1..p6]= 29.7 -- -- -- -- -- --
+[    4.97s] RX  55 AA 00 0F A1 01 35 FF FF FF FF FF FF FF FF FF FF FF FF 65  temps[dome? p1..p6]= 30.9 -- -- -- -- -- --
+            ... (temperature frame repeated x2)
+[    7.43s] TX  55 AA 00 02 A5 05 5D                                  A5 status/poll
+[    7.50s] RX  55 AA 00 02 A5 01 59                                  A5 status/poll
+[    7.99s] RX  55 AA 00 0F A1 01 36 FF FF FF FF FF FF FF FF FF FF FF FF 66  temps[dome? p1..p6]= 31.0 -- -- -- -- -- --
+[    9.02s] RX  55 AA 00 0F A1 01 37 FF FF FF FF FF FF FF FF FF FF FF FF 67  temps[dome? p1..p6]= 31.1 -- -- -- -- -- --
+            ... (temperature frame repeated x3)
+[   12.68s] TX  55 AA 00 07 A3 01 03 00 01 00 00 58                   probe1: META meat=1 doneness=0
+[   12.68s] TX  55 AA 00 05 A7 01 01 00 01 5C                         probe1: TIMER on 1s
+[   12.87s] RX  55 AA 00 02 A3 01 5F                                  A3 ack
+[   12.87s] RX  55 AA 00 02 A7 01 5B                                  
+[   13.01s] RX  55 AA 00 03 A5 01 05 5D                               A5 status/poll
+[   14.04s] RX  55 AA 00 0F A1 01 37 FF FF FF FF FF FF FF FF FF FF FF FF 67  temps[dome? p1..p6]= 31.1 -- -- -- -- -- --
+            ... (temperature frame repeated x1)
+[   15.88s] TX  55 AA 00 02 A5 05 5D                                  A5 status/poll
+[   15.99s] RX  55 AA 00 02 A5 01 59                                  A5 status/poll
+[   15.99s] RX  55 AA 00 0F A1 01 37 FF FF FF FF FF FF FF FF FF FF FF FF 67  temps[dome? p1..p6]= 31.1 -- -- -- -- -- --
+            ... (temperature frame repeated x3)

@@ -1,0 +1,950 @@
+substitutions:
+  friendly_name: barbecue
+  # BLE service + characteristics of the AT02 dongle
+  svc_uuid: '0000cee0-0000-1000-8000-00805f9b34fb'
+  cmd_char: '0000cee1-0000-1000-8000-00805f9b34fb'   # setup commands (A0/A1/A8)
+  data_char: '0000cee2-0000-1000-8000-00805f9b34fb'  # temperature notify + alarm (A3) writes
+
+esphome:
+  name: barbecue
+  friendly_name: barbecue
+  includes:
+    - bbq_helpers.h   # A3/A7 frame + checksum builders
+  # The ESP node itself is the parent device (holds wifi/uptime/battery/etc).
+  # Dome + probes are sub-devices that come and go.  (needs ESPHome 2025.7+)
+  devices:
+    - id: dev_probe1
+      name: "BBQ Probe 1"
+    - id: dev_probe2
+      name: "BBQ Probe 2"
+    - id: dev_probe3
+      name: "BBQ Probe 3"
+    - id: dev_probe4
+      name: "BBQ Probe 4"
+    - id: dev_dome
+      name: "BBQ Dome"
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_BT_BLE_50_FEATURES_SUPPORTED: y
+      CONFIG_BT_BLE_42_FEATURES_SUPPORTED: y
+      CONFIG_ESP_TASK_WDT_TIMEOUT_S: "10"
+
+# Enable logging
+logger:
+
+# Enable Home Assistant API
+api:
+  encryption:
+    key: !secret barbecue__encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret barbecue__ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+    ssid: "${friendly_name} Fallback"
+    password: !secret fallback_ap_password
+
+captive_portal:
+
+esp32_ble_tracker:
+
+globals:
+  - id: at02_is_connected
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  # Internal-only remaining seconds per probe (NOT a HA entity — no recorder load).
+  # Used so "Reset alarm" can re-arm a still-running timer after the sub-02 clear.
+  - id: probe1_timer_left
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: probe2_timer_left
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: probe3_timer_left
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: probe4_timer_left
+    type: int
+    restore_value: no
+    initial_value: '0'
+
+interval:
+  # Refresh battery: re-send the A0 query every 5 min; the reply is parsed in the
+  # notify handler. (The device only reports battery in response to this query.)
+  - interval: 300s
+    then:
+      - if:
+          condition:
+            lambda: 'return id(at02_is_connected);'
+          then:
+            - ble_client.ble_write:
+                id: at02
+                service_uuid: ${svc_uuid}
+                characteristic_uuid: ${cmd_char}
+                value: [0x55, 0xAA, 0x00, 0x03, 0xA0, 0x00, 0x00, 0x5C]
+
+  # Countdown tick: decrement each running timer and publish m:ss to HA. ESPHome
+  # owns the timer; HA just displays what ESPHome reports. Only running timers
+  # publish (last tick shows 0:00), so no traffic when idle.
+  - interval: 1s
+    then:
+      - lambda: |-
+          struct T { int *left; esphome::text_sensor::TextSensor *rem; };
+          T ts[] = {
+            {&id(probe1_timer_left), id(probe1_timer_rem)},
+            {&id(probe2_timer_left), id(probe2_timer_rem)},
+            {&id(probe3_timer_left), id(probe3_timer_rem)},
+            {&id(probe4_timer_left), id(probe4_timer_rem)},
+          };
+          for (auto &t : ts) {
+            if (*t.left > 0) {
+              (*t.left)--;
+              int s = *t.left;
+              char b[8];
+              sprintf(b, "%d:%02d", s / 60, s % 60);
+              t.rem->publish_state(b);
+            }
+          }
+
+ble_client:
+  - mac_address: !secret barbecue__at02_mac   # your AT02 dongle's BLE MAC
+    id: at02
+    auto_connect: true
+    on_connect:
+      then:
+        - lambda: |-
+            id(at02_is_connected) = true;
+            id(dome_connected).publish_state(true);   // the dome (base unit) is the BLE peer
+        - delay: 1s
+        # --- handshake ---
+        - ble_client.ble_write:
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: [0x55, 0xAA, 0x00, 0x03, 0xA0, 0x00, 0x00, 0x5C]   # A0 query -> device replies with battery
+        - ble_client.ble_write:
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: [0x55, 0xAA, 0x00, 0x02, 0xA1, 0x00, 0x5C]
+        # --- enable channels 0..4 (probe1-4 + dome): 55 AA 00 03 A8 <N> 00 CK ---
+        - ble_client.ble_write:
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: [0x55, 0xAA, 0x00, 0x03, 0xA8, 0x00, 0x00, 0x54]
+        - ble_client.ble_write:
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: [0x55, 0xAA, 0x00, 0x03, 0xA8, 0x01, 0x00, 0x55]
+        - ble_client.ble_write:
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: [0x55, 0xAA, 0x00, 0x03, 0xA8, 0x02, 0x00, 0x56]
+        - ble_client.ble_write:
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: [0x55, 0xAA, 0x00, 0x03, 0xA8, 0x03, 0x00, 0x57]
+        - ble_client.ble_write:
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: [0x55, 0xAA, 0x00, 0x03, 0xA8, 0x04, 0x00, 0x50]
+    on_disconnect:
+      then:
+        - lambda: |-
+            id(at02_is_connected) = false;
+            // mark everything disconnected on link loss
+            id(probe1).publish_state(NAN);
+            id(probe2).publish_state(NAN);
+            id(probe3).publish_state(NAN);
+            id(probe4).publish_state(NAN);
+            id(dome).publish_state(NAN);
+            id(probe1_connected).publish_state(false);
+            id(probe2_connected).publish_state(false);
+            id(probe3_connected).publish_state(false);
+            id(probe4_connected).publish_state(false);
+            id(dome_connected).publish_state(false);
+
+binary_sensor:
+  - platform: template
+    name: "Connected"
+    device_id: dev_probe1
+    id: probe1_connected
+    device_class: connectivity
+  - platform: template
+    name: "Connected"
+    device_id: dev_probe2
+    id: probe2_connected
+    device_class: connectivity
+  - platform: template
+    name: "Connected"
+    device_id: dev_probe3
+    id: probe3_connected
+    device_class: connectivity
+  - platform: template
+    name: "Connected"
+    device_id: dev_probe4
+    id: probe4_connected
+    device_class: connectivity
+  - platform: template
+    name: "Connected"
+    device_id: dev_dome
+    id: dome_connected
+    device_class: connectivity
+
+  # "Target reached" — on when the reading is out of bounds (>= Target, or, in
+  # range mode, <= Target min). Computed locally, same as the app does it.
+  - platform: template
+    name: "Target reached"
+    device_id: dev_probe1
+    id: probe1_reached
+    device_class: problem
+  - platform: template
+    name: "Target reached"
+    device_id: dev_probe2
+    id: probe2_reached
+    device_class: problem
+  - platform: template
+    name: "Target reached"
+    device_id: dev_probe3
+    id: probe3_reached
+    device_class: problem
+  - platform: template
+    name: "Target reached"
+    device_id: dev_probe4
+    id: probe4_reached
+    device_class: problem
+  - platform: template
+    name: "Target reached"
+    device_id: dev_dome
+    id: dome_reached
+    device_class: problem
+
+text_sensor:
+  # (Raw frame hex is logged to the ESPHome log at DEBUG level — set logger level
+  # to DEBUG to see it; no HA entity.)
+
+  # Send IP Address
+  - platform: wifi_info
+    ip_address:
+      name: $friendly_name IP Address
+
+  # Send Uptime in raw seconds
+  - platform: template
+    name: $friendly_name Uptime
+    id: uptime_human
+    icon: mdi:clock-start
+
+  # Per-probe timer countdown (m:ss), ticked by ESPHome's 1s interval and reported
+  # to HA. "off" when idle. The dome still beeps on its own at 0 (via A7).
+  - platform: template
+    name: "Timer remaining"
+    device_id: dev_probe1
+    id: probe1_timer_rem
+    icon: mdi:timer-sand
+  - platform: template
+    name: "Timer remaining"
+    device_id: dev_probe2
+    id: probe2_timer_rem
+    icon: mdi:timer-sand
+  - platform: template
+    name: "Timer remaining"
+    device_id: dev_probe3
+    id: probe3_timer_rem
+    icon: mdi:timer-sand
+  - platform: template
+    name: "Timer remaining"
+    device_id: dev_probe4
+    id: probe4_timer_rem
+    icon: mdi:timer-sand
+
+sensor:
+  # Notify handler: parses the temperature frame and fans out to the per-device
+  # sensors. internal:true so this raw feed isn't its own HA entity.
+  - platform: ble_client
+    ble_client_id: at02
+    type: characteristic
+    name: "AT02 raw feed"
+    id: at02temp
+    internal: true
+    service_uuid: ${svc_uuid}
+    characteristic_uuid: ${data_char}
+    notify: true
+    lambda: |-
+      // --- A0 handshake reply carries battery % in byte 5 ---
+      if (x.size() >= 6 && x[4] == 0xA0) {
+        id(bbq_battery).publish_state(x[5]);
+        return NAN;
+      }
+
+      // --- parse temperatures: 16-bit big-endian, x10; 0xFFFF = disconnected ---
+      // Only A1 frames carry temperatures; A3/A5/A6 acks also arrive here — skip them.
+      if (x.size() < 20 || x[4] != 0xA1) return NAN;
+
+      // 7 channels total: probe1-4 = ch0-3, ch4-5 unused (probe5/6), dome = ch6.
+      int p1 = (x[5]  << 8) | x[6];
+      int p2 = (x[7]  << 8) | x[8];
+      int p3 = (x[9]  << 8) | x[10];
+      int p4 = (x[11] << 8) | x[12];
+      int gr = (x[17] << 8) | x[18];
+
+      // probe1
+      if (p1 == 0xFFFF) { id(probe1).publish_state(NAN); id(probe1_connected).publish_state(false); id(probe1_reached).publish_state(false); }
+      else { float c = p1/10.0f; id(probe1).publish_state(c); id(probe1_connected).publish_state(true);
+             id(probe1_reached).publish_state(alarm_reached(id(probe1_target).state, id(probe1_target_min).state, c)); }
+      // probe2
+      if (p2 == 0xFFFF) { id(probe2).publish_state(NAN); id(probe2_connected).publish_state(false); id(probe2_reached).publish_state(false); }
+      else { float c = p2/10.0f; id(probe2).publish_state(c); id(probe2_connected).publish_state(true);
+             id(probe2_reached).publish_state(alarm_reached(id(probe2_target).state, id(probe2_target_min).state, c)); }
+      // probe3
+      if (p3 == 0xFFFF) { id(probe3).publish_state(NAN); id(probe3_connected).publish_state(false); id(probe3_reached).publish_state(false); }
+      else { float c = p3/10.0f; id(probe3).publish_state(c); id(probe3_connected).publish_state(true);
+             id(probe3_reached).publish_state(alarm_reached(id(probe3_target).state, id(probe3_target_min).state, c)); }
+      // probe4
+      if (p4 == 0xFFFF) { id(probe4).publish_state(NAN); id(probe4_connected).publish_state(false); id(probe4_reached).publish_state(false); }
+      else { float c = p4/10.0f; id(probe4).publish_state(c); id(probe4_connected).publish_state(true);
+             id(probe4_reached).publish_state(alarm_reached(id(probe4_target).state, id(probe4_target_min).state, c)); }
+      // dome ambient temperature (dome connectivity = the BLE link, set on connect/disconnect)
+      if (gr == 0xFFFF) { id(dome).publish_state(NAN); id(dome_reached).publish_state(false); }
+      else { float c = gr/10.0f; id(dome).publish_state(c);
+             id(dome_reached).publish_state(alarm_reached(id(dome_target).state, id(dome_target_min).state, c)); }
+
+      return NAN;
+
+  - platform: template
+    name: "Temperature"
+    device_id: dev_probe1
+    id: probe1
+    unit_of_measurement: "°C"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 1
+  - platform: template
+    name: "Temperature"
+    device_id: dev_probe2
+    id: probe2
+    unit_of_measurement: "°C"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 1
+  - platform: template
+    name: "Temperature"
+    device_id: dev_probe3
+    id: probe3
+    unit_of_measurement: "°C"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 1
+  - platform: template
+    name: "Temperature"
+    device_id: dev_probe4
+    id: probe4
+    unit_of_measurement: "°C"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 1
+  - platform: template
+    name: "Temperature"
+    device_id: dev_dome
+    id: dome
+    unit_of_measurement: "°C"
+    device_class: "temperature"
+    state_class: "measurement"
+    accuracy_decimals: 1
+
+  # Battery of the DOME (the base unit with the screen — it holds the battery;
+  # probes are passive). Parsed from the A0 handshake reply, refreshed by the
+  # interval below.
+  - platform: template
+    name: "Battery"
+    device_id: dev_dome
+    id: bbq_battery
+    unit_of_measurement: "%"
+    device_class: battery
+    state_class: measurement
+    accuracy_decimals: 0
+
+  # Send WiFi signal strength & uptime to HA
+  - platform: wifi_signal
+    name: $friendly_name WiFi Strength
+    update_interval: 60s
+
+  # This is a bit of overkill. It sends a human readable
+  # uptime string 1h 41m 32s instead of 6092 seconds
+  - platform: uptime
+    name: $friendly_name Uptime
+    id: uptime_sensor
+    internal: true          # hidden from HA; only drives the human-readable text sensor below
+    update_interval: 60s
+    on_raw_value:
+      then:
+        - text_sensor.template.publish:
+            id: uptime_human
+            # Custom C++ code to generate the result
+            state: !lambda |-
+              int seconds = round(id(uptime_sensor).get_raw_state());
+              int days = seconds / (24 * 3600);
+              seconds = seconds % (24 * 3600);
+              int hours = seconds / 3600;
+              seconds = seconds % 3600;
+              int minutes = seconds /  60;
+              seconds = seconds % 60;
+              return (
+                (days ? to_string(days) + "d " : "") +
+                (hours ? to_string(hours) + "h " : "") +
+                (minutes ? to_string(minutes) + "m " : "") +
+                (to_string(seconds) + "s")
+              ).c_str();
+
+number:
+  # Per-probe alarm target(s). "Target" is the high/peak; the paired "Target min"
+  # (below) is the optional low bound. build_a3_alarm() picks the frame:
+  #   Target min = 0  -> peak alarm at Target        (A3 <p> 01 <target> 00 00)
+  #   Target min > 0  -> range alarm [min .. Target]  (A3 <p> 00 <min> <target>)
+  #   Target     = 0  -> clear the alarm             (A3 <p> 02 00 00 00 00)
+  # All confirmed byte-for-byte from the BLE capture. Written to the cee1 char.
+  - platform: template
+    name: "Target"
+    device_id: dev_probe1
+    id: probe1_target
+    unit_of_measurement: "°C"
+    device_class: temperature
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    min_value: 0
+    max_value: 300
+    step: 1
+    mode: box
+    set_action:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_alarm(1, x, id(probe1_target_min).state);'
+  - platform: template
+    name: "Target"
+    device_id: dev_probe2
+    id: probe2_target
+    unit_of_measurement: "°C"
+    device_class: temperature
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    min_value: 0
+    max_value: 300
+    step: 1
+    mode: box
+    set_action:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_alarm(2, x, id(probe2_target_min).state);'
+  - platform: template
+    name: "Target"
+    device_id: dev_probe3
+    id: probe3_target
+    unit_of_measurement: "°C"
+    device_class: temperature
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    min_value: 0
+    max_value: 300
+    step: 1
+    mode: box
+    set_action:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_alarm(3, x, id(probe3_target_min).state);'
+  - platform: template
+    name: "Target"
+    device_id: dev_probe4
+    id: probe4_target
+    unit_of_measurement: "°C"
+    device_class: temperature
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    min_value: 0
+    max_value: 300
+    step: 1
+    mode: box
+    set_action:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_alarm(4, x, id(probe4_target_min).state);'
+
+  # Per-probe LOW target. 0 = off (plain peak alarm at Target). If > 0 the alarm
+  # becomes a range [Target min .. Target] — this is what the smoker presets use.
+  - platform: template
+    name: "Target min"
+    device_id: dev_probe1
+    id: probe1_target_min
+    unit_of_measurement: "°C"
+    device_class: temperature
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    min_value: 0
+    max_value: 300
+    step: 1
+    mode: box
+    set_action:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_alarm(1, id(probe1_target).state, x);'
+  - platform: template
+    name: "Target min"
+    device_id: dev_probe2
+    id: probe2_target_min
+    unit_of_measurement: "°C"
+    device_class: temperature
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    min_value: 0
+    max_value: 300
+    step: 1
+    mode: box
+    set_action:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_alarm(2, id(probe2_target).state, x);'
+  - platform: template
+    name: "Target min"
+    device_id: dev_probe3
+    id: probe3_target_min
+    unit_of_measurement: "°C"
+    device_class: temperature
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    min_value: 0
+    max_value: 300
+    step: 1
+    mode: box
+    set_action:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_alarm(3, id(probe3_target).state, x);'
+  - platform: template
+    name: "Target min"
+    device_id: dev_probe4
+    id: probe4_target_min
+    unit_of_measurement: "°C"
+    device_class: temperature
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    min_value: 0
+    max_value: 300
+    step: 1
+    mode: box
+    set_action:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_alarm(4, id(probe4_target).state, x);'
+
+  # Dome/ambient alarm: same peak/range model as the probes (A3 index 0, no meat).
+  - platform: template
+    name: "Target"
+    device_id: dev_dome
+    id: dome_target
+    unit_of_measurement: "°C"
+    device_class: temperature
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    min_value: 0
+    max_value: 300
+    step: 1
+    mode: box
+    set_action:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_alarm(0, x, id(dome_target_min).state);'
+  - platform: template
+    name: "Target min"
+    device_id: dev_dome
+    id: dome_target_min
+    unit_of_measurement: "°C"
+    device_class: temperature
+    optimistic: true
+    restore_value: true
+    initial_value: 0
+    min_value: 0
+    max_value: 300
+    step: 1
+    mode: box
+    set_action:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_alarm(0, id(dome_target).state, x);'
+
+  # Per-probe countdown timer (minutes). Device beeps on expiry; there is no
+  # remaining-time readback, so this is fire-and-forget. 0 stops the timer.
+  #   55 AA 00 05 A7 <probe> <on> <seconds_be16> CK
+  - platform: template
+    name: "Timer"
+    device_id: dev_probe1
+    id: probe1_timer
+    unit_of_measurement: "min"
+    icon: "mdi:timer-outline"
+    optimistic: true
+    min_value: 0
+    max_value: 720
+    step: 1
+    mode: box
+    set_action:
+      - lambda: |-
+          int s = (int) lroundf(x * 60.0f);
+          id(probe1_timer_left) = s;
+          if (s > 0) { char b[8]; sprintf(b, "%d:%02d", s / 60, s % 60); id(probe1_timer_rem).publish_state(b); }
+          else id(probe1_timer_rem).publish_state("off");
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a7(1, (uint32_t) lroundf(x * 60.0f));'
+  - platform: template
+    name: "Timer"
+    device_id: dev_probe2
+    id: probe2_timer
+    unit_of_measurement: "min"
+    icon: "mdi:timer-outline"
+    optimistic: true
+    min_value: 0
+    max_value: 720
+    step: 1
+    mode: box
+    set_action:
+      - lambda: |-
+          int s = (int) lroundf(x * 60.0f);
+          id(probe2_timer_left) = s;
+          if (s > 0) { char b[8]; sprintf(b, "%d:%02d", s / 60, s % 60); id(probe2_timer_rem).publish_state(b); }
+          else id(probe2_timer_rem).publish_state("off");
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a7(2, (uint32_t) lroundf(x * 60.0f));'
+  - platform: template
+    name: "Timer"
+    device_id: dev_probe3
+    id: probe3_timer
+    unit_of_measurement: "min"
+    icon: "mdi:timer-outline"
+    optimistic: true
+    min_value: 0
+    max_value: 720
+    step: 1
+    mode: box
+    set_action:
+      - lambda: |-
+          int s = (int) lroundf(x * 60.0f);
+          id(probe3_timer_left) = s;
+          if (s > 0) { char b[8]; sprintf(b, "%d:%02d", s / 60, s % 60); id(probe3_timer_rem).publish_state(b); }
+          else id(probe3_timer_rem).publish_state("off");
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a7(3, (uint32_t) lroundf(x * 60.0f));'
+  - platform: template
+    name: "Timer"
+    device_id: dev_probe4
+    id: probe4_timer
+    unit_of_measurement: "min"
+    icon: "mdi:timer-outline"
+    optimistic: true
+    min_value: 0
+    max_value: 720
+    step: 1
+    mode: box
+    set_action:
+      - lambda: |-
+          int s = (int) lroundf(x * 60.0f);
+          id(probe4_timer_left) = s;
+          if (s > 0) { char b[8]; sprintf(b, "%d:%02d", s / 60, s % 60); id(probe4_timer_rem).publish_state(b); }
+          else id(probe4_timer_rem).publish_state("off");
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a7(4, (uint32_t) lroundf(x * 60.0f));'
+
+select:
+  # Meat type / preset. Selecting one pushes an A3 meta frame so the phone app
+  # shows the same label. The option INDEX is the device code, so keep this exact
+  # order (None=0, Beef=1 ... Mark C=15). Codes 1-3 are confirmed from the capture;
+  # 4-15 follow the app's list order.
+  #   55 AA 00 07 A3 <probe> 03 00 <meat> 00 <doneness> CK   (doneness left 0)
+  - platform: template
+    name: "Meat type"
+    device_id: dev_probe1
+    id: probe1_meat
+    optimistic: true
+    restore_value: true
+    options: &meat_options
+      - "None"          # 0
+      - "Beef"          # 1
+      - "Veal"          # 2
+      - "Lamb"          # 3
+      - "Pork"          # 4
+      - "Turkey"        # 5
+      - "Chicken"       # 6
+      - "Sausage"       # 7
+      - "Fish"          # 8
+      - "Hamburger"     # 9
+      - "BBQ Smoker"    # 10
+      - "Cold Smoker"   # 11
+      - "Hot Smoker"    # 12
+      - "Mark A"        # 13
+      - "Mark B"        # 14
+      - "Mark C"        # 15
+    initial_option: "None"
+    on_value:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_meta(1, (uint8_t) i, 0);'
+  - platform: template
+    name: "Meat type"
+    device_id: dev_probe2
+    id: probe2_meat
+    optimistic: true
+    restore_value: true
+    options: *meat_options
+    initial_option: "None"
+    on_value:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_meta(2, (uint8_t) i, 0);'
+  - platform: template
+    name: "Meat type"
+    device_id: dev_probe3
+    id: probe3_meat
+    optimistic: true
+    restore_value: true
+    options: *meat_options
+    initial_option: "None"
+    on_value:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_meta(3, (uint8_t) i, 0);'
+  - platform: template
+    name: "Meat type"
+    device_id: dev_probe4
+    id: probe4_meat
+    optimistic: true
+    restore_value: true
+    options: *meat_options
+    initial_option: "None"
+    on_value:
+      - ble_client.ble_write:
+          id: at02
+          service_uuid: ${svc_uuid}
+          characteristic_uuid: ${cmd_char}
+          value: !lambda 'return build_a3_meta(4, (uint8_t) i, 0);'
+
+switch:
+  # Expose an ESP32 restart button to HA
+  - platform: restart
+    name: "ESP32 Restart"
+    id: esp_restart
+
+button:
+  # Per-device "Reset alarm": silence the beep (A5 05), cancel THAT device's target
+  # (A3 <idx> 02), and reset its HA Target/Target-min to 0. Since sub-02 resets the
+  # whole probe on the device, we immediately re-send the meat type and re-arm a
+  # still-running timer so those survive. (Dome has no meat/timer.)
+  - platform: template
+    name: "Reset alarm"
+    device_id: dev_probe1
+    id: probe1_reset
+    icon: "mdi:alarm-off"
+    on_press:
+      then:
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: [0x55, 0xAA, 0x00, 0x02, 0xA5, 0x05, 0x5D]
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: !lambda 'return build_a3(1, 0);'
+        - lambda: |-
+            id(probe1_target).publish_state(0);
+            id(probe1_target_min).publish_state(0);
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: !lambda 'return build_a3_meta(1, (uint8_t) id(probe1_meat).active_index().value_or(0), 0);'
+        - if:
+            condition:
+              lambda: 'return id(probe1_timer_left) > 0;'
+            then:
+              - ble_client.ble_write:
+                  id: at02
+                  service_uuid: ${svc_uuid}
+                  characteristic_uuid: ${cmd_char}
+                  value: !lambda 'return build_a7(1, (uint32_t) id(probe1_timer_left));'
+  - platform: template
+    name: "Reset alarm"
+    device_id: dev_probe2
+    id: probe2_reset
+    icon: "mdi:alarm-off"
+    on_press:
+      then:
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: [0x55, 0xAA, 0x00, 0x02, 0xA5, 0x05, 0x5D]
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: !lambda 'return build_a3(2, 0);'
+        - lambda: |-
+            id(probe2_target).publish_state(0);
+            id(probe2_target_min).publish_state(0);
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: !lambda 'return build_a3_meta(2, (uint8_t) id(probe2_meat).active_index().value_or(0), 0);'
+        - if:
+            condition:
+              lambda: 'return id(probe2_timer_left) > 0;'
+            then:
+              - ble_client.ble_write:
+                  id: at02
+                  service_uuid: ${svc_uuid}
+                  characteristic_uuid: ${cmd_char}
+                  value: !lambda 'return build_a7(2, (uint32_t) id(probe2_timer_left));'
+  - platform: template
+    name: "Reset alarm"
+    device_id: dev_probe3
+    id: probe3_reset
+    icon: "mdi:alarm-off"
+    on_press:
+      then:
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: [0x55, 0xAA, 0x00, 0x02, 0xA5, 0x05, 0x5D]
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: !lambda 'return build_a3(3, 0);'
+        - lambda: |-
+            id(probe3_target).publish_state(0);
+            id(probe3_target_min).publish_state(0);
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: !lambda 'return build_a3_meta(3, (uint8_t) id(probe3_meat).active_index().value_or(0), 0);'
+        - if:
+            condition:
+              lambda: 'return id(probe3_timer_left) > 0;'
+            then:
+              - ble_client.ble_write:
+                  id: at02
+                  service_uuid: ${svc_uuid}
+                  characteristic_uuid: ${cmd_char}
+                  value: !lambda 'return build_a7(3, (uint32_t) id(probe3_timer_left));'
+  - platform: template
+    name: "Reset alarm"
+    device_id: dev_probe4
+    id: probe4_reset
+    icon: "mdi:alarm-off"
+    on_press:
+      then:
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: [0x55, 0xAA, 0x00, 0x02, 0xA5, 0x05, 0x5D]
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: !lambda 'return build_a3(4, 0);'
+        - lambda: |-
+            id(probe4_target).publish_state(0);
+            id(probe4_target_min).publish_state(0);
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: !lambda 'return build_a3_meta(4, (uint8_t) id(probe4_meat).active_index().value_or(0), 0);'
+        - if:
+            condition:
+              lambda: 'return id(probe4_timer_left) > 0;'
+            then:
+              - ble_client.ble_write:
+                  id: at02
+                  service_uuid: ${svc_uuid}
+                  characteristic_uuid: ${cmd_char}
+                  value: !lambda 'return build_a7(4, (uint32_t) id(probe4_timer_left));'
+  - platform: template
+    name: "Reset alarm"
+    device_id: dev_dome
+    id: dome_reset
+    icon: "mdi:alarm-off"
+    on_press:
+      then:
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: [0x55, 0xAA, 0x00, 0x02, 0xA5, 0x05, 0x5D]
+        - ble_client.ble_write:
+            id: at02
+            service_uuid: ${svc_uuid}
+            characteristic_uuid: ${cmd_char}
+            value: !lambda 'return build_a3(0, 0);'
+        - lambda: |-
+            id(dome_target).publish_state(0);
+            id(dome_target_min).publish_state(0);

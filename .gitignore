@@ -1,0 +1,15 @@
+# Local secrets — never commit
+secrets.yaml
+
+# Raw BLE captures (may contain device addresses / other traffic).
+# Only the filtered, decoded dumps under captures/ are committed.
+*.log
+*.pklg
+*.btsnoop
+
+# Python
+__pycache__/
+*.pyc
+
+# ESPHome build artifacts
+.esphome/

@@ -1,0 +1,22 @@
+# AT02 traffic from AT02.6.log  (24 frames)  RX=dongle->phone  TX=phone->dongle
+[    0.00s] TX  55 AA 00 07 A3 04 01 01 2C 00 00 73                   probe4: set PEAK target 30.0C
+[    0.00s] TX  55 AA 00 07 A3 04 03 00 01 00 01 5C                   probe4: META meat=1 doneness=1
+[    0.05s] RX  55 AA 00 0F A1 FF FF FF FF FF FF 01 23 FF FF FF FF FF FF 73  temps[dome? p1..p6]= -- -- -- 29.1 -- -- --
+[    0.14s] RX  55 AA 00 02 A3 01 5F                                  A3 ack
+[    0.15s] RX  55 AA 00 02 A3 01 5F                                  A3 ack
+[    0.97s] RX  55 AA 00 0F A1 FF FF FF FF FF FF 01 22 FF FF FF FF FF FF 72  temps[dome? p1..p6]= -- -- -- 29.0 -- -- --
+            ... (temperature frame repeated x1)
+[    2.97s] RX  55 AA 00 0F A1 FF FF FF FF FF FF 01 21 FF FF FF FF FF FF 71  temps[dome? p1..p6]= -- -- -- 28.9 -- -- --
+            ... (temperature frame repeated x2)
+[    6.05s] RX  55 AA 00 03 A5 04 05 58                               A5 status/poll
+[    6.97s] RX  55 AA 00 0F A1 FF FF FF FF FF FF 01 33 FF FF FF FF FF FF 63  temps[dome? p1..p6]= -- -- -- 30.7 -- -- --
+[    8.00s] RX  55 AA 00 0F A1 FF FF FF FF FF FF 01 42 FF FF FF FF FF FF 12  temps[dome? p1..p6]= -- -- -- 32.2 -- -- --
+            ... (temperature frame repeated x2)
+[   10.93s] TX  55 AA 00 02 A5 05 5D                                  A5 status/poll
+[   10.97s] RX  55 AA 00 0F A1 FF FF FF FF FF FF 01 42 FF FF FF FF FF FF 12  temps[dome? p1..p6]= -- -- -- 32.2 -- -- --
+[   11.07s] RX  55 AA 00 02 A5 01 59                                  A5 status/poll
+[   11.99s] RX  55 AA 00 0F A1 FF FF FF FF FF FF 01 42 FF FF FF FF FF FF 12  temps[dome? p1..p6]= -- -- -- 32.2 -- -- --
+[   13.02s] RX  55 AA 00 0F A1 FF FF FF FF FF FF 01 43 FF FF FF FF FF FF 13  temps[dome? p1..p6]= -- -- -- 32.3 -- -- --
+            ... (temperature frame repeated x1)
+[   14.97s] RX  55 AA 00 0F A1 FF FF FF FF FF FF 01 44 FF FF FF FF FF FF 14  temps[dome? p1..p6]= -- -- -- 32.4 -- -- --
+            ... (temperature frame repeated x2)

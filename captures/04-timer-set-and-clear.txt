@@ -1,0 +1,55 @@
+# AT02 traffic from AT02.4.log  (120 frames)  RX=dongle->phone  TX=phone->dongle
+[    0.00s] RX  55 AA 00 0F A1 01 43 FF FF FF FF FF FF FF FF FF FF FF FF 13  temps[dome? p1..p6]= 32.3 -- -- -- -- -- --
+            ... (temperature frame repeated x1)
+[    1.96s] TX  55 AA 00 07 A3 01 03 00 01 00 00 58                   probe1: META meat=1 doneness=0
+[    1.96s] TX  55 AA 00 05 A7 01 01 02 58 07                         probe1: TIMER on 600s
+[    2.00s] RX  55 AA 00 0F A1 01 43 FF FF FF FF FF FF FF FF FF FF FF FF 13  temps[dome? p1..p6]= 32.3 -- -- -- -- -- --
+[    2.10s] RX  55 AA 00 02 A3 01 5F                                  A3 ack
+[    2.10s] RX  55 AA 00 02 A7 01 5B                                  
+[    2.97s] RX  55 AA 00 0F A1 01 43 FF FF FF FF FF FF FF FF FF FF FF FF 13  temps[dome? p1..p6]= 32.3 -- -- -- -- -- --
+            ... (temperature frame repeated x8)
+[   11.95s] RX  55 AA 00 0F A1 01 44 FF FF FF FF FF FF FF FF FF FF FF FF 14  temps[dome? p1..p6]= 32.4 -- -- -- -- -- --
+            ... (temperature frame repeated x13)
+[   25.99s] RX  55 AA 00 0F A1 01 43 FF FF FF FF FF FF FF FF FF FF FF FF 13  temps[dome? p1..p6]= 32.3 -- -- -- -- -- --
+[   26.69s] TX  55 AA 00 07 A3 01 02 00 00 00 00 58                   probe1: CLEAR target
+[   26.69s] TX  55 AA 00 07 A3 01 03 00 01 00 00 58                   probe1: META meat=1 doneness=0
+[   26.69s] TX  55 AA 00 05 A7 01 01 00 3C 61                         probe1: TIMER on 60s
+[   26.81s] RX  55 AA 00 02 A3 01 5F                                  A3 ack
+[   26.81s] RX  55 AA 00 02 A3 01 5F                                  A3 ack
+[   26.81s] RX  55 AA 00 02 A7 01 5B                                  
+[   26.96s] RX  55 AA 00 0F A1 01 43 FF FF FF FF FF FF FF FF FF FF FF FF 13  temps[dome? p1..p6]= 32.3 -- -- -- -- -- --
+            ... (temperature frame repeated x1)
+[   29.01s] RX  55 AA 00 0F A1 01 42 FF FF FF FF FF FF FF FF FF FF FF FF 12  temps[dome? p1..p6]= 32.2 -- -- -- -- -- --
+            ... (temperature frame repeated x24)
+[   53.97s] RX  55 AA 00 0F A1 01 41 FF FF FF FF FF FF FF FF FF FF FF FF 11  temps[dome? p1..p6]= 32.1 -- -- -- -- -- --
+            ... (temperature frame repeated x2)
+[   56.94s] RX  55 AA 00 0F A1 01 40 FF FF FF FF FF FF FF FF FF FF FF FF 10  temps[dome? p1..p6]= 32.0 -- -- -- -- -- --
+[   57.97s] RX  55 AA 00 0F A1 01 3F FF FF FF FF FF FF FF FF FF FF FF FF 6F  temps[dome? p1..p6]= 31.9 -- -- -- -- -- --
+            ... (temperature frame repeated x2)
+[   60.99s] RX  55 AA 00 0F A1 01 3E FF FF FF FF FF FF FF FF FF FF FF FF 6E  temps[dome? p1..p6]= 31.8 -- -- -- -- -- --
+            ... (temperature frame repeated x1)
+[   62.94s] RX  55 AA 00 0F A1 01 3D FF FF FF FF FF FF FF FF FF FF FF FF 6D  temps[dome? p1..p6]= 31.7 -- -- -- -- -- --
+            ... (temperature frame repeated x3)
+[   66.94s] RX  55 AA 00 0F A1 01 3C FF FF FF FF FF FF FF FF FF FF FF FF 6C  temps[dome? p1..p6]= 31.6 -- -- -- -- -- --
+            ... (temperature frame repeated x3)
+[   70.93s] RX  55 AA 00 0F A1 01 3B FF FF FF FF FF FF FF FF FF FF FF FF 6B  temps[dome? p1..p6]= 31.5 -- -- -- -- -- --
+            ... (temperature frame repeated x2)
+[   73.95s] RX  55 AA 00 0F A1 01 3A FF FF FF FF FF FF FF FF FF FF FF FF 6A  temps[dome? p1..p6]= 31.4 -- -- -- -- -- --
+            ... (temperature frame repeated x2)
+[   76.98s] RX  55 AA 00 0F A1 01 39 FF FF FF FF FF FF FF FF FF FF FF FF 69  temps[dome? p1..p6]= 31.3 -- -- -- -- -- --
+            ... (temperature frame repeated x4)
+[   81.90s] RX  55 AA 00 0F A1 01 38 FF FF FF FF FF FF FF FF FF FF FF FF 68  temps[dome? p1..p6]= 31.2 -- -- -- -- -- --
+            ... (temperature frame repeated x3)
+[   85.95s] RX  55 AA 00 03 A5 01 05 5D                               A5 status/poll
+[   86.92s] RX  55 AA 00 0F A1 01 38 FF FF FF FF FF FF FF FF FF FF FF FF 68  temps[dome? p1..p6]= 31.2 -- -- -- -- -- --
+            ... (temperature frame repeated x5)
+[   92.97s] RX  55 AA 00 0F A1 01 37 FF FF FF FF FF FF FF FF FF FF FF FF 67  temps[dome? p1..p6]= 31.1 -- -- -- -- -- --
+            ... (temperature frame repeated x5)
+[   98.92s] RX  55 AA 00 0F A1 01 36 FF FF FF FF FF FF FF FF FF FF FF FF 66  temps[dome? p1..p6]= 31.0 -- -- -- -- -- --
+            ... (temperature frame repeated x3)
+[  102.91s] RX  55 AA 00 0F A1 01 35 FF FF FF FF FF FF FF FF FF FF FF FF 65  temps[dome? p1..p6]= 30.9 -- -- -- -- -- --
+[  103.69s] TX  55 AA 00 02 A5 05 5D                                  A5 status/poll
+[  103.79s] RX  55 AA 00 02 A5 01 59                                  A5 status/poll
+[  103.89s] RX  55 AA 00 0F A1 01 35 FF FF FF FF FF FF FF FF FF FF FF FF 65  temps[dome? p1..p6]= 30.9 -- -- -- -- -- --
+            ... (temperature frame repeated x2)
+[  106.91s] RX  55 AA 00 0F A1 01 34 FF FF FF FF FF FF FF FF FF FF FF FF 64  temps[dome? p1..p6]= 30.8 -- -- -- -- -- --

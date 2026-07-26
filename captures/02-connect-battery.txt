@@ -1,0 +1,8 @@
+# AT02 traffic from AT02.2.log  (12 frames)  RX=dongle->phone  TX=phone->dongle
+[    0.00s] TX  55 AA 00 03 A0 00 00 5C                               A0 query
+[    0.04s] RX  55 AA 00 08 A0 47 00 0B 00 C0 05 01 DF                handshake/battery reply (battery=71%)
+[    0.32s] TX  55 AA 00 02 A1 00 5C                                  
+[    0.38s] RX  55 AA 00 0F A1 00 FC FF FF FF FF FF FF FF FF FF FF FF FF AD  temps[dome? p1..p6]= 25.2 -- -- -- -- -- --
+[    0.63s] TX  55 AA 00 03 A8 64 00 30                               
+[    0.70s] RX  55 AA 00 0F A1 00 FC FF FF FF FF FF FF FF FF FF FF FF FF AD  temps[dome? p1..p6]= 25.2 -- -- -- -- -- --
+            ... (temperature frame repeated x6)
